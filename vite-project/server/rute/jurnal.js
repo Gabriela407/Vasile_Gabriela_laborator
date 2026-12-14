@@ -1,0 +1,38 @@
+import { Router } from 'express'
+import { pool } from '../db.js'
+
+const router = Router()
+
+
+const FILTRU_LIPIT = false
+
+router.get('/raport', async (req, res) => {
+  const metoda = req.query.metoda
+  const filtrat = typeof metoda === 'string' && metoda !== ''
+
+  let sql = 'SELECT metoda, cale, COUNT(*) AS cereri, ROUND(AVG(durata_ms), 1) AS medie_ms FROM jurnal'
+  const valori = []
+
+  if (filtrat) {
+    if (FILTRU_LIPIT) {
+      sql += ` WHERE metoda = '${metoda}'`
+    } else {
+      sql += ' WHERE metoda = ?'
+      valori.push(metoda)
+    }
+  }
+
+  sql += ' GROUP BY metoda, cale ORDER BY cereri DESC LIMIT 10'
+
+  const [randuri] = await pool.query(sql, valori)
+  res.json(
+    randuri.map((r) => ({
+      metoda: r.metoda,
+      cale: r.cale,
+      cereri: Number(r.cereri),
+      medie_ms: Number(r.medie_ms),
+    })),
+  )
+})
+
+export default router
